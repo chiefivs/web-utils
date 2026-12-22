@@ -47,7 +47,7 @@
             display: flex;
             justify-content: space-between;
             align-items: center;
-            margin-bottom: 10px;
+            margin-bottom: 12px;
         }
 
         h1 {
@@ -69,30 +69,6 @@
 
         .btn-reset:active {
             background: #cbd5e1;
-        }
-
-        .status-bar {
-            padding: 8px 12px;
-            border-radius: 10px;
-            background: #f8fafc;
-            border: 1px solid #e2e8f0;
-            font-size: 13px;
-            text-align: center;
-            margin-bottom: 12px;
-        }
-
-        .status-bar.error {
-            background: #fee2e2;
-            border-color: #fca5a5;
-            color: #991b1b;
-            font-weight: 600;
-        }
-
-        .status-bar.solved {
-            background: #dcfce7;
-            border-color: #86efac;
-            color: #166534;
-            font-weight: 600;
         }
 
         .header-grid, .row-grid {
@@ -165,13 +141,42 @@
             color: #15803d;
         }
 
-        /* Кнопка-картинка строго под столбцами "Быки" и "Коровы" */
+        /* Строка со статусом под цифрами и кнопкой "Обработать" под Б и К */
         .action-row {
             display: grid;
             grid-template-columns: 22px repeat(4, 1fr) 8px 89px;
             gap: 5px;
             margin-top: 8px;
+            align-items: stretch;
+        }
+
+        .status-bar {
+            grid-column: 1 / 6;
+            padding: 8px 10px;
+            border-radius: 12px;
+            background: #f8fafc;
+            border: 1px solid #e2e8f0;
+            font-size: 13px;
+            display: flex;
             align-items: center;
+            justify-content: center;
+            text-align: center;
+            min-height: 48px;
+            line-height: 1.25;
+        }
+
+        .status-bar.error {
+            background: #fee2e2;
+            border-color: #fca5a5;
+            color: #991b1b;
+            font-weight: 600;
+        }
+
+        .status-bar.solved {
+            background: #dcfce7;
+            border-color: #86efac;
+            color: #166534;
+            font-weight: 600;
         }
 
         .process-btn {
@@ -315,10 +320,6 @@
         <button class="btn-reset" type="button" onclick="resetGame()">Сброс</button>
     </div>
 
-    <div id="status-bar" class="status-bar">
-        Вариантов: <strong id="count-val">5040</strong>
-    </div>
-
     <div class="header-grid">
         <div>#</div>
         <div>П1</div>
@@ -333,6 +334,9 @@
     <div id="iterations-container"></div>
 
     <div class="action-row">
+        <div id="status-bar" class="status-bar">
+            <span>Вариантов: <strong id="count-val">5040</strong></span>
+        </div>
         <button id="process-btn" class="process-btn" type="button" onclick="processIterations()" aria-label="Обработать" title="Обработать" disabled>
             <svg viewBox="0 0 24 24">
                 <polyline points="20 6 9 17 4 12"></polyline>
@@ -381,7 +385,6 @@
         }
     }
 
-    // Теперь bulls и cows изначально null (пустые поля)
     let iterations = [];
 
     function countBullsAndCows(guess, secret) {
@@ -454,7 +457,6 @@
             bCell.textContent = iter.bulls === null ? '' : iter.bulls;
             if (!iter.locked) {
                 bCell.addEventListener('click', () => {
-                    // пусто -> 0 -> 1 -> 2 -> 3 -> 4 -> 0
                     iter.bulls = iter.bulls === null ? 0 : (iter.bulls + 1) % 5;
                     renderRows();
                 });
@@ -466,7 +468,6 @@
             cCell.textContent = iter.cows === null ? '' : iter.cows;
             if (!iter.locked) {
                 cCell.addEventListener('click', () => {
-                    // пусто -> 0 -> 1 -> 2 -> 3 -> 4 -> 0
                     iter.cows = iter.cows === null ? 0 : (iter.cows + 1) % 5;
                     renderRows();
                 });
@@ -498,7 +499,7 @@
     function setStatus(html, type = '') {
         const bar = document.getElementById('status-bar');
         bar.className = `status-bar ${type}`.trim();
-        bar.innerHTML = html;
+        bar.innerHTML = `<span>${html}</span>`;
     }
 
     function processIterations() {
@@ -555,7 +556,7 @@
             setStatus(`Найдено число: <strong>${possible[0].join('')}</strong>`, 'solved');
             renderRows();
         } else {
-            setStatus(`Осталось вариантов: <strong>${possible.length}</strong>`);
+            setStatus(`Вариантов: <strong>${possible.length}</strong>`);
             addEmptyRow();
         }
     }
