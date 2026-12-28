@@ -47,7 +47,7 @@
             display: flex;
             justify-content: space-between;
             align-items: center;
-            margin-bottom: 12px;
+            margin-bottom: 8px;
         }
 
         h1 {
@@ -69,6 +69,43 @@
 
         .btn-reset:active {
             background: #cbd5e1;
+        }
+
+        /* Панель с чекбоксами под заголовком */
+        .mode-bar {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 8px;
+            margin-bottom: 12px;
+            padding: 8px 10px;
+            background: #f8fafc;
+            border: 1px solid #e2e8f0;
+            border-radius: 10px;
+            font-size: 12px;
+            font-weight: 600;
+            color: #334155;
+            min-height: 36px;
+        }
+
+        .checkbox-label {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            cursor: pointer;
+            touch-action: manipulation;
+        }
+
+        .checkbox-label input[type="checkbox"] {
+            width: 16px;
+            height: 16px;
+            accent-color: var(--primary);
+            margin: 0;
+            cursor: pointer;
+        }
+
+        .hidden {
+            display: none !important;
         }
 
         .header-grid, .row-grid {
@@ -141,7 +178,11 @@
             color: #15803d;
         }
 
-        /* Строка со статусом под цифрами и кнопкой "Обработать" под Б и К */
+        .bc-cell.auto-mode {
+            cursor: default;
+            opacity: 0.85;
+        }
+
         .action-row {
             display: grid;
             grid-template-columns: 22px repeat(4, 1fr) 8px 89px;
@@ -258,7 +299,7 @@
             cursor: pointer;
         }
 
-        .digit-item:active:not(.eliminated) {
+        .digit-item:active {
             transform: scale(0.94);
             opacity: 0.85;
         }
@@ -269,7 +310,7 @@
             border-color: #fca5a5;
             text-decoration: line-through;
             opacity: 0.5;
-            cursor: not-allowed;
+            cursor: pointer;
         }
 
         .digit-item.bull {
@@ -318,6 +359,17 @@
     <div class="top-bar">
         <h1>Быки и коровы</h1>
         <button class="btn-reset" type="button" onclick="resetGame()">Сброс</button>
+    </div>
+
+    <div class="mode-bar">
+        <label class="checkbox-label">
+            <input type="checkbox" id="vs-computer" onchange="onModeChange()">
+            Игра с компьютером
+        </label>
+        <label class="checkbox-label hidden" id="evaluate-wrapper">
+            <input type="checkbox" id="evaluate-options" checked onchange="onEvaluateChange()">
+            Оценивать варианты
+        </label>
     </div>
 
     <div class="header-grid">
@@ -386,6 +438,21 @@
     }
 
     let iterations = [];
+    let secretCode = null;
+
+    function isVsComputer() {
+        return document.getElementById('vs-computer').checked;
+    }
+
+    function shouldEvaluate() {
+        if (!isVsComputer()) return true;
+        return document.getElementById('evaluate-options').checked;
+    }
+
+    function generateSecretCode() {
+        const idx = Math.floor(Math.random() * ALL_CODES.length);
+        return ALL_CODES[idx];
+    }
 
     function countBullsAndCows(guess, secret) {
         let bulls = 0, cows = 0;
@@ -396,6 +463,41 @@
         return { bulls, cows };
     }
 
+    function onModeChange() {
+        const evalWrapper = document.getElementById('evaluate-wrapper');
+        if (isVsComputer()) {
+            evalWrapper.classList.remove('hidden');
+            document.getElementById('evaluate-options').checked = true;
+        } else {
+            evalWrapper.classList.add('hidden');
+        }
+        resetGame();
+    }
+
+    function onEvaluateChange() {
+        if (shouldEvaluate()) {
+            recalculateCandidates();
+        } else {
+            clearListHighlights();
+            const locked = iterations.filter(i => i.locked);
+            const last = locked[locked.length - 1];
+            if (last && last.bulls === 4) {
+                setStatus(`Угадано: <strong>${secretCode.join('')}</strong>`, 'solved');
+            } else {
+                setStatus('Оценка отключена');
+            }
+        }
+    }
+
+    function clearListHighlights() {
+        for (let col = 0; col < 4; col++) {
+            for (let d = 0; d <= 9; d++) {
+                const cell = document.getElementById(`cell-${col}-${d}`);
+                if (cell) cell.className = 'digit-item';
+            }
+        }
+    }
+
     function updateProcessButton() {
         const btn = document.getElementById('process-btn');
         const current = iterations[iterations.length - 1];
@@ -404,8 +506,12 @@
             return;
         }
         const allDigitsFilled = current.guess.every(d => d !== null);
-        const bcFilled = current.bulls !== null && current.cows !== null;
-        btn.disabled = !(allDigitsFilled && bcFilled);
+        if (isVsComputer()) {
+            btn.disabled = !allDigitsFilled;
+        } else {
+            const bcFilled = current.bulls !== null && current.cows !== null;
+            btn.disabled = !(allDigitsFilled && bcFilled);
+        }
     }
 
     function initLists() {
@@ -426,6 +532,7 @@
     function renderRows() {
         const container = document.getElementById('iterations-container');
         container.innerHTML = '';
+        const vsComp = isVsComputer();
 
         iterations.forEach((iter, rIdx) => {
             const row = document.createElement('div');
@@ -453,9 +560,9 @@
             row.appendChild(spacer);
 
             const bCell = document.createElement('div');
-            bCell.className = 'cell bc-cell bulls';
+            bCell.className = `cell bc-cell bulls ${vsComp ? 'auto-mode' : ''}`;
             bCell.textContent = iter.bulls === null ? '' : iter.bulls;
-            if (!iter.locked) {
+            if (!iter.locked && !vsComp) {
                 bCell.addEventListener('click', () => {
                     iter.bulls = iter.bulls === null ? 0 : (iter.bulls + 1) % 5;
                     renderRows();
@@ -464,9 +571,9 @@
             row.appendChild(bCell);
 
             const cCell = document.createElement('div');
-            cCell.className = 'cell bc-cell cows';
+            cCell.className = `cell bc-cell cows ${vsComp ? 'auto-mode' : ''}`;
             cCell.textContent = iter.cows === null ? '' : iter.cows;
-            if (!iter.locked) {
+            if (!iter.locked && !vsComp) {
                 cCell.addEventListener('click', () => {
                     iter.cows = iter.cows === null ? 0 : (iter.cows + 1) % 5;
                     renderRows();
@@ -486,9 +593,6 @@
     }
 
     function handleDigitClick(col, digit) {
-        const digitEl = document.getElementById(`cell-${col}-${digit}`);
-        if (digitEl.classList.contains('eliminated')) return;
-
         const current = iterations[iterations.length - 1];
         if (!current || current.locked) return;
 
@@ -502,24 +606,16 @@
         bar.innerHTML = `<span>${html}</span>`;
     }
 
-    function processIterations() {
-        const current = iterations[iterations.length - 1];
-        if (!current || current.locked) return;
-
-        if (current.guess.some(d => d === null) || current.bulls === null || current.cows === null) {
-            return;
-        }
-        if (new Set(current.guess).size !== 4) {
-            setStatus('Цифры не должны повторяться', 'error');
-            return;
-        }
-        if (current.bulls + current.cows > 4) {
-            setStatus('Сумма Б + К не может быть больше 4', 'error');
-            return;
+    function recalculateCandidates() {
+        const locked = iterations.filter(h => h.locked);
+        if (locked.length === 0) {
+            clearListHighlights();
+            setStatus('Вариантов: <strong>5040</strong>');
+            return 5040;
         }
 
         const possible = ALL_CODES.filter(code =>
-            iterations.every(h => {
+            locked.every(h => {
                 const res = countBullsAndCows(h.guess, code);
                 return res.bulls === h.bulls && res.cows === h.cows;
             })
@@ -527,7 +623,7 @@
 
         if (possible.length === 0) {
             setStatus('Нет решений! Проверьте Б и К', 'error');
-            return;
+            return 0;
         }
 
         const guaranteed = new Set();
@@ -550,21 +646,86 @@
             }
         }
 
-        current.locked = true;
-
         if (possible.length === 1) {
             setStatus(`Найдено число: <strong>${possible[0].join('')}</strong>`, 'solved');
-            renderRows();
         } else {
             setStatus(`Вариантов: <strong>${possible.length}</strong>`);
+        }
+
+        return possible.length;
+    }
+
+    function processIterations() {
+        const current = iterations[iterations.length - 1];
+        if (!current || current.locked) return;
+
+        if (current.guess.some(d => d === null)) return;
+
+        if (new Set(current.guess).size !== 4) {
+            setStatus('Цифры не должны повторяться', 'error');
+            return;
+        }
+
+        if (isVsComputer()) {
+            const res = countBullsAndCows(current.guess, secretCode);
+            current.bulls = res.bulls;
+            current.cows = res.cows;
+            current.locked = true;
+
+            if (res.bulls === 4) {
+                if (shouldEvaluate()) recalculateCandidates();
+                setStatus(`Победа! Число: <strong>${secretCode.join('')}</strong>`, 'solved');
+                renderRows();
+                return;
+            }
+
+            if (shouldEvaluate()) {
+                recalculateCandidates();
+            } else {
+                clearListHighlights();
+                setStatus('Оценка отключена');
+            }
             addEmptyRow();
+        } else {
+            if (current.bulls === null || current.cows === null) return;
+
+            if (current.bulls + current.cows > 4) {
+                setStatus('Сумма Б + К не может быть больше 4', 'error');
+                return;
+            }
+
+            const possible = ALL_CODES.filter(code =>
+                iterations.every(h => {
+                    const res = countBullsAndCows(h.guess, code);
+                    return res.bulls === h.bulls && res.cows === h.cows;
+                })
+            );
+
+            if (possible.length === 0) {
+                setStatus('Нет решений! Проверьте Б и К', 'error');
+                return;
+            }
+
+            current.locked = true;
+            const remaining = recalculateCandidates();
+
+            if (remaining === 1) {
+                renderRows();
+            } else {
+                addEmptyRow();
+            }
         }
     }
 
     function resetGame() {
         iterations = [];
-        setStatus('Вариантов: <strong>5040</strong>');
+        secretCode = isVsComputer() ? generateSecretCode() : null;
         initLists();
+        if (shouldEvaluate()) {
+            setStatus('Вариантов: <strong>5040</strong>');
+        } else {
+            setStatus('Оценка отключена');
+        }
         addEmptyRow();
     }
 
